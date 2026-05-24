@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BFix — Household Command Center</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f1efe8;color:#1a1a18;font-size:14px}
+.app{display:flex;min-height:100vh}
+.sidebar{width:200px;flex-shrink:0;background:#f8f7f4;border-right:0.5px solid rgba(0,0,0,0.12);display:flex;flex-direction:column;padding:1rem 0}
+.logo{padding:0 1rem 1rem;border-bottom:0.5px solid rgba(0,0,0,0.12);margin-bottom:8px}
+.logo h1{font-size:16px;font-weight:600;color:#1a1a18}
+.logo p{font-size:11px;color:#888780;margin-top:2px}
+.nav-item{display:flex;align-items:center;gap:8px;padding:8px 1rem;font-size:13px;color:#5f5e5a;cursor:pointer;border-right:2px solid transparent;transition:all 0.1s}
+.nav-item:hover{background:#fff;color:#1a1a18}
+.nav-item.active{background:#fff;color:#1a1a18;font-weight:500;border-right:2px solid #185FA5}
+.nav-item .icon{font-size:15px;width:18px;text-align:center}
+.nav-bottom{margin-top:auto;padding:0.75rem 1rem;border-top:0.5px solid rgba(0,0,0,0.12)}
+.nav-prop{font-size:11px;color:#888780;line-height:1.5}
+.main{flex:1;padding:1.5rem;overflow:auto}
+.inner{max-width:860px;margin:0 auto}
+.page{display:none}
+.page.active{display:block}
+.page-title{font-size:18px;font-weight:500;margin-bottom:4px}
+.page-sub{font-size:12px;color:#5f5e5a;margin-bottom:1.5rem}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:1.25rem}
+.metric{background:#f8f7f4;border-radius:8px;padding:0.75rem 1rem}
+.metric-label{font-size:11px;color:#5f5e5a;margin-bottom:4px}
+.metric-value{font-size:22px;font-weight:500}
+.metric-sub{font-size:10px;color:#888780;margin-top:2px}
+.metric-warn{font-size:10px;color:#854F0B;margin-top:2px}
+.card{background:#fff;border:0.5px solid rgba(0,0,0,0.12);border-radius:12px;padding:1rem 1.25rem;margin-bottom:1rem}
+.card-title{font-size:13px;font-weight:500;margin-bottom:0.75rem;display:flex;justify-content:space-between;align-items:center}
+.card-title span{font-size:11px;font-weight:400;color:#888780}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1rem}
+.leg{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:8px;font-size:11px;color:#5f5e5a}
+.leg span{display:flex;align-items:center;gap:4px}
+.leg-sq{width:8px;height:8px;border-radius:2px;flex-shrink:0}
+.cw{position:relative;width:100%;height:200px}
+.cw-sm{position:relative;width:100%;height:170px}
+.util-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:0.5px solid rgba(0,0,0,0.08)}
+.util-row:last-child{border-bottom:none}
+.util-icon{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0}
+.util-name{font-size:13px;font-weight:500}
+.util-provider{font-size:11px;color:#888780}
+.util-amt{font-size:13px;font-weight:500;text-align:right}
+.util-type{font-size:10px;color:#888780;text-align:right}
+.badge{font-size:10px;padding:2px 8px;border-radius:6px}
+.badge-g{background:#EAF3DE;color:#27500A}
+.badge-b{background:#E6F1FB;color:#0C447C}
+.badge-n{background:#f1efe8;color:#5f5e5a;border:0.5px solid rgba(0,0,0,0.12)}
+.insight-row{display:flex;gap:10px;padding:10px 0;border-bottom:0.5px solid rgba(0,0,0,0.08);align-items:flex-start}
+.insight-row:last-child{border-bottom:none}
+.dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;margin-top:5px}
+.dot-g{background:#3B6D11}.dot-w{background:#BA7517}.dot-b{background:#185FA5}.dot-p{background:#534AB7}
+.insight-body{font-size:12px;line-height:1.5;flex:1}
+.insight-body strong{font-weight:500}
+.insight-tag{font-size:10px;color:#888780;margin-top:3px}
+.pill{font-size:10px;padding:2px 6px;border-radius:6px;flex-shrink:0;margin-top:2px}
+.pill-g{background:#EAF3DE;color:#27500A}
+.pill-w{background:#FAEEDA;color:#633806}
+.pill-b{background:#E6F1FB;color:#0C447C}
+.pill-p{background:#EEEDFE;color:#3C3489}
+.group-hdr{display:flex;align-items:center;gap:10px;padding:10px 1rem;background:#f8f7f4;cursor:pointer;border-bottom:0.5px solid rgba(0,0,0,0.08)}
+.group-hdr:hover{background:#f1efe8}
+.group-body{padding:0 1rem}
+.bill-row{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:0.5px solid rgba(0,0,0,0.08);font-size:12px}
+.bill-row:last-child{border-bottom:none}
+.tab-row{display:flex;gap:6px;margin-bottom:1rem;flex-wrap:wrap}
+.tab{font-size:12px;padding:5px 12px;border-radius:8px;border:0.5px solid rgba(0,0,0,0.12);background:transparent;color:#5f5e5a;cursor:pointer}
+.tab.active{background:#f8f7f4;color:#1a1a18;border-color:rgba(0,0,0,0.22)}
+.solar-banner{border:0.5px solid rgba(0,0,0,0.12);border-radius:12px;padding:1rem;display:flex;gap:12px;align-items:center;margin-bottom:1rem}
+.solar-icon{width:42px;height:42px;background:#FAEEDA;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
+.solar-text h3{font-size:13px;font-weight:500}
+.solar-text p{font-size:12px;color:#5f5e5a;margin-top:3px;line-height:1.5}
+.view-only-bar{background:#185FA5;color:#E6F1FB;text-align:center;padding:8px;font-size:12px}
+@media(max-width:640px){.sidebar{display:none}.metrics{grid-template-columns:1fr 1fr}.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<div class="view-only-bar">BFix — Demo (view only) &nbsp;·&nbsp; 861 Foremost Dr, Oakley CA 94561</div>
+
+<div class="app">
+  <aside class="sidebar">
+    <div class="logo">
+      <h1>BFix</h1>
+      <p>household command center</p>
+    </div>
+    <div class="nav-item active" onclick="nav('dashboard',this)"><span class="icon">▦</span>Dashboard</div>
+    <div class="nav-item" onclick="nav('utilities',this)"><span class="icon">⚡</span>Utilities</div>
+    <div class="nav-item" onclick="nav('insights',this)"><span class="icon">◎</span>Insights</div>
+    <div class="nav-item" onclick="nav('bills',this)"><span class="icon">≡</span>Bill history</div>
+    <div class="nav-bottom">
+      <div class="nav-prop">861 Foremost Dr<br>Oakley CA 94561</div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="inner">
+
+      <!-- DASHBOARD -->
+      <div id="page-dashboard" class="page active">
+        <div class="page-title">Dashboard</div>
+        <div class="page-sub">861 Foremost Dr, Oakley CA 94561 &nbsp;·&nbsp; 48 bills ingested</div>
+        <div class="metrics">
+          <div class="metric"><div class="metric-label">Monthly spend avg</div><div class="metric-value">$414</div><div class="metric-sub">Oct 2025 – May 2026</div></div>
+          <div class="metric"><div class="metric-label">PG&amp;E (May 2026)</div><div class="metric-value">$188</div><div class="metric-warn">solar analytics pending</div></div>
+          <div class="metric"><div class="metric-label">Annualized total</div><div class="metric-value">$4,968</div><div class="metric-sub">all 4 utilities</div></div>
+          <div class="metric"><div class="metric-label">Fixed costs</div><div class="metric-value">$157/mo</div><div class="metric-sub">trash + internet</div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Monthly utility spend <span>Oct 2025 – May 2026</span></div>
+          <div class="leg">
+            <span><span class="leg-sq" style="background:#185FA5"></span>PG&amp;E</span>
+            <span><span class="leg-sq" style="background:#1D9E75"></span>Water</span>
+            <span><span class="leg-sq" style="background:#BA7517"></span>Trash</span>
+            <span><span class="leg-sq" style="background:#7F77DD"></span>Internet</span>
+          </div>
+          <div class="cw"><canvas id="stackChart" role="img" aria-label="Stacked bar chart of monthly utility spend Oct 2025 to May 2026"></canvas></div>
+        </div>
+
+        <div class="grid2">
+          <div class="card">
+            <div class="card-title">Cost breakdown <span>by utility</span></div>
+            <div class="cw-sm"><canvas id="donutChart" role="img" aria-label="Donut chart of utility cost breakdown"></canvas></div>
+            <div class="leg" style="margin-top:8px;justify-content:center">
+              <span><span class="leg-sq" style="background:#185FA5"></span>PG&amp;E 45%</span>
+              <span><span class="leg-sq" style="background:#7F77DD"></span>Internet 25%</span>
+              <span><span class="leg-sq" style="background:#BA7517"></span>Trash 16%</span>
+              <span><span class="leg-sq" style="background:#1D9E75"></span>Water 14%</span>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title">Active alerts <span>3 alerts</span></div>
+            <div class="insight-row"><div class="dot dot-w"></div><div class="insight-body"><strong>Switch Xfinity autopay to ACH</strong><div class="insight-tag">Internet · save $120/year</div></div></div>
+            <div class="insight-row"><div class="dot dot-w"></div><div class="insight-body"><strong>Water usage rising — irrigation season</strong><div class="insight-tag">Water · seasonal alert</div></div></div>
+            <div class="insight-row"><div class="dot dot-w"></div><div class="insight-body"><strong>PG&amp;E summer peak incoming</strong><div class="insight-tag">PG&amp;E · seasonal forecast</div></div></div>
+          </div>
+        </div>
+
+        <div class="solar-banner">
+          <div class="solar-icon">☀</div>
+          <div class="solar-text">
+            <h3>Solar analytics — coming soon</h3>
+            <p>Awaiting PG&amp;E bills from 2022–2023. Once uploaded, BFix will show monthly NEM credits, solar production, and true-up trend analysis.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- UTILITIES -->
+      <div id="page-utilities" class="page">
+        <div class="page-title">Utilities</div>
+        <div class="page-sub">All connected utility accounts at this property.</div>
+        <div class="card">
+          <div class="util-row">
+            <div class="util-icon" style="background:#E6F1FB">⚡</div>
+            <div style="flex:1"><div class="util-name">Electric &amp; gas</div><div class="util-provider">PG&amp;E · Account autopay · solar active</div></div>
+            <div><div class="util-amt">~$188/mo</div><div class="util-type">variable</div></div>
+            <span class="badge badge-b">24 bills</span>
+          </div>
+          <div class="util-row">
+            <div class="util-icon" style="background:#EAF3DE">💧</div>
+            <div style="flex:1"><div class="util-name">Water</div><div class="util-provider">Diablo Water District · #138-13569-01</div></div>
+            <div><div class="util-amt">$59/mo avg</div><div class="util-type">variable · tiered</div></div>
+            <span class="badge badge-b">8 bills</span>
+          </div>
+          <div class="util-row">
+            <div class="util-icon" style="background:#FAEEDA">🗑</div>
+            <div style="flex:1"><div class="util-name">Trash</div><div class="util-provider">MDRR · #04-0039966</div></div>
+            <div><div class="util-amt">$52.67/mo</div><div class="util-type">fixed · 32-gal</div></div>
+            <span class="badge badge-g">8 bills</span>
+          </div>
+          <div class="util-row">
+            <div class="util-icon" style="background:#EEEDFE">📡</div>
+            <div style="flex:1"><div class="util-name">Internet</div><div class="util-provider">Xfinity · #8155 40 037 0529768</div></div>
+            <div><div class="util-amt">$104/mo</div><div class="util-type">fixed · 800 Mbps</div></div>
+            <span class="badge badge-g">8 bills</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Water usage by month <span>1 unit = 748 gal</span></div>
+          <div class="cw"><canvas id="waterChart" role="img" aria-label="Bar chart of monthly water usage"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-title">PG&amp;E 24-month trend <span>Jun 2024 – May 2026</span></div>
+          <div class="cw"><canvas id="pgChart" role="img" aria-label="Line chart of PG&amp;E monthly charges"></canvas></div>
+        </div>
+      </div>
+
+      <!-- INSIGHTS -->
+      <div id="page-insights" class="page">
+        <div class="page-title">Insights</div>
+        <div class="page-sub">Actionable flags grouped by utility.</div>
+        <div class="tab-row">
+          <button class="tab active" onclick="filterInsights('all',this)">All (8)</button>
+          <button class="tab" onclick="filterInsights('savings',this)">Savings (2)</button>
+          <button class="tab" onclick="filterInsights('alert',this)">Alerts (4)</button>
+          <button class="tab" onclick="filterInsights('info',this)">Info (2)</button>
+        </div>
+        <div id="insights-container"></div>
+      </div>
+
+      <!-- BILLS -->
+      <div id="page-bills" class="page">
+        <div class="page-title">Bill history</div>
+        <div class="page-sub">48 bills parsed and stored.</div>
+        <div class="tab-row">
+          <button class="tab active" onclick="filterBills('all',this)">All</button>
+          <button class="tab" onclick="filterBills('pge',this)">PG&amp;E</button>
+          <button class="tab" onclick="filterBills('water',this)">Water</button>
+          <button class="tab" onclick="filterBills('trash',this)">Trash</button>
+          <button class="tab" onclick="filterBills('internet',this)">Internet</button>
+        </div>
+        <div class="card" id="bills-list" style="padding:0 1.25rem"></div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<script>
+const INSIGHTS = [
+  {group:'pge',type:'alert',dot:'dot-w',pill:'pill-w',title:'PG&E summer peak incoming',body:'Based on 2024 pattern, Jul–Sep bills will likely double your winter average. Last summer peaked at $352 (Jul 2025). Solar offsets this — true-up analysis pending.',tag:'PG&E · seasonal forecast'},
+  {group:'pge',type:'info',dot:'dot-b',pill:'pill-b',title:'24-month bill range: $105 – $352',body:'Your PG&E bills swing 3.4x between winter and summer. Average is $210/mo. The seasonal HVAC load drives most of the variance.',tag:'PG&E · trend analysis'},
+  {group:'water',type:'alert',dot:'dot-w',pill:'pill-w',title:'Water usage rising — irrigation season',body:'Usage jumped from 2 units in Feb to 7 units in Apr. Check sprinkler timers and heads before summer bills spike into Tier 2.',tag:'Water · seasonal alert'},
+  {group:'water',type:'alert',dot:'dot-w',pill:'pill-w',title:'Tier 2 usage resuming in April',body:'Apr 2026 shows 1 unit spilling into Tier 2 ($6.04 vs $4.37/unit). Smart irrigation controls could save $10–$20/month through summer.',tag:'Water · tier watch'},
+  {group:'water',type:'info',dot:'dot-b',pill:'pill-b',title:'Fixed charges = 59% of winter water bill',body:'In Feb 2026 you used only 2 units ($8.74) but paid $43.61 total. The $34.87 fixed charge is unavoidable — conservation saves less in winter.',tag:'Water · billing structure'},
+  {group:'trash',type:'savings',dot:'dot-g',pill:'pill-g',title:'Trash rate locked at $52.67 — perfectly stable',body:'$52.67/month across all 8 bills. Zero increases detected. Budget this as a fixed cost — most predictable bill you have.',tag:'Trash · stable'},
+  {group:'internet',type:'savings',dot:'dot-g',pill:'pill-g',title:'Switch Xfinity autopay to ACH — save $120/year',body:'Xfinity removed the $2/mo credit card autopay discount in Dec 2025. Switching to bank account (ACH) restores $10/mo savings. Change at xfinity.com/autopay.',tag:'Internet · savings opportunity'},
+  {group:'solar',type:'alert',dot:'dot-p',pill:'pill-p',title:'Solar analytics pending — upload older PG&E bills',body:'Upload PG&E bills from 2022–2023 to unlock NEM credit tracking, monthly solar production estimates, and true-up year-over-year analysis.',tag:'Solar · data needed'},
+]
+
+const GROUPS = [
+  {key:'pge',label:'PG&E — electric & gas',icon:'⚡',iconBg:'#E6F1FB',countBg:'#E6F1FB',countColor:'#0C447C'},
+  {key:'water',label:'Water — Diablo Water District',icon:'💧',iconBg:'#EAF3DE',countBg:'#EAF3DE',countColor:'#27500A'},
+  {key:'trash',label:'Trash — MDRR',icon:'🗑',iconBg:'#FAEEDA',countBg:'#FAEEDA',countColor:'#633806'},
+  {key:'internet',label:'Internet — Xfinity',icon:'📡',iconBg:'#EEEDFE',countBg:'#EEEDFE',countColor:'#3C3489'},
+  {key:'solar',label:'Solar — NEM analytics',icon:'☀',iconBg:'#FAEEDA',countBg:'#FAEEDA',countColor:'#633806'},
+]
+
+const BILLS = [
+  {type:'pge',period:'May 2026',amount:188},{type:'pge',period:'Apr 2026',amount:210},{type:'pge',period:'Mar 2026',amount:188},
+  {type:'pge',period:'Feb 2026',amount:145},{type:'pge',period:'Jan 2026',amount:112},{type:'pge',period:'Dec 2025',amount:105},
+  {type:'pge',period:'Nov 2025',amount:130},{type:'pge',period:'Oct 2025',amount:168},{type:'pge',period:'Sep 2025',amount:225},
+  {type:'pge',period:'Aug 2025',amount:300},{type:'pge',period:'Jul 2025',amount:352},{type:'pge',period:'Jun 2025',amount:330},
+  {type:'pge',period:'May 2025',amount:270},{type:'pge',period:'Apr 2025',amount:215},{type:'pge',period:'Mar 2025',amount:195},
+  {type:'pge',period:'Feb 2025',amount:142},{type:'pge',period:'Jan 2025',amount:105},{type:'pge',period:'Dec 2024',amount:130},
+  {type:'pge',period:'Nov 2024',amount:165},{type:'pge',period:'Oct 2024',amount:220},{type:'pge',period:'Sep 2024',amount:298},
+  {type:'pge',period:'Aug 2024',amount:345},{type:'pge',period:'Jul 2024',amount:318},{type:'pge',period:'Jun 2024',amount:112},
+  {type:'water',period:'Mar 2026',amount:67.13,usage:'7 units'},{type:'water',period:'Feb 2026',amount:56.72,usage:'5 units'},
+  {type:'water',period:'Jan 2026',amount:43.61,usage:'2 units'},{type:'water',period:'Dec 2025',amount:47.98,usage:'3 units'},
+  {type:'water',period:'Nov 2025',amount:47.98,usage:'3 units'},{type:'water',period:'Oct 2025',amount:47.98,usage:'3 units'},
+  {type:'water',period:'Sep 2025',amount:73.17,usage:'8 units'},{type:'water',period:'Aug 2025',amount:85.25,usage:'10 units'},
+  {type:'trash',period:'May 2026',amount:52.67},{type:'trash',period:'Apr 2026',amount:52.67},{type:'trash',period:'Mar 2026',amount:52.67},
+  {type:'trash',period:'Feb 2026',amount:52.67},{type:'trash',period:'Jan 2026',amount:52.67},{type:'trash',period:'Dec 2025',amount:52.67},
+  {type:'trash',period:'Nov 2025',amount:52.67},{type:'trash',period:'Oct 2025',amount:52.67},
+  {type:'internet',period:'May 2026',amount:104},{type:'internet',period:'Apr 2026',amount:104},{type:'internet',period:'Mar 2026',amount:104},
+  {type:'internet',period:'Feb 2026',amount:104},{type:'internet',period:'Jan 2026',amount:104},{type:'internet',period:'Dec 2025',amount:102},
+  {type:'internet',period:'Nov 2025',amount:102},{type:'internet',period:'Oct 2025',amount:102},
+]
+
+const TYPE_LABEL = {pge:'PG&E',water:'Water',trash:'Trash',internet:'Internet',solar:'Solar'}
+const TYPE_COLOR = {pge:'#185FA5',water:'#1D9E75',trash:'#BA7517',internet:'#7F77DD'}
+const TYPE_BG = {pge:'#E6F1FB',water:'#EAF3DE',trash:'#FAEEDA',internet:'#EEEDFE'}
+
+let openGroups = {pge:true,water:true,trash:true,internet:true,solar:true}
+let insightFilter = 'all'
+
+function nav(page, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'))
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'))
+  document.getElementById('page-'+page).classList.add('active')
+  el.classList.add('active')
+  if (page === 'utilities' && !window._chartsBuilt) buildUtilCharts()
+  if (page === 'insights') renderInsights()
+  if (page === 'bills') renderBills('all')
+}
+
+function filterInsights(f, btn) {
+  insightFilter = f
+  document.querySelectorAll('#page-insights .tab').forEach(t => t.classList.remove('active'))
+  btn.classList.add('active')
+  renderInsights()
+}
+
+function renderInsights() {
+  const container = document.getElementById('insights-container')
+  const active = INSIGHTS.filter(i => insightFilter === 'all' || i.type === insightFilter)
+  container.innerHTML = GROUPS.map(g => {
+    const items = active.filter(i => i.group === g.key)
+    const total = INSIGHTS.filter(i => i.group === g.key).length
+    if (total === 0 && insightFilter === 'all') return ''
+    const isOpen = openGroups[g.key]
+    return `<div style="background:#fff;border:0.5px solid rgba(0,0,0,0.12);border-radius:12px;margin-bottom:10px;overflow:hidden">
+      <div class="group-hdr" onclick="toggleGroup('${g.key}')">
+        <div style="width:28px;height:28px;border-radius:8px;background:${g.iconBg};display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0">${g.icon}</div>
+        <span style="font-size:13px;font-weight:500;flex:1">${g.label}</span>
+        <span style="font-size:11px;padding:2px 8px;border-radius:6px;background:${g.countBg};color:${g.countColor}">${total} insight${total!==1?'s':''}</span>
+        <span style="font-size:13px;color:#888780;margin-left:6px;transition:transform 0.2s;display:inline-block;transform:${isOpen?'rotate(180deg)':'none'}">▾</span>
+      </div>
+      ${isOpen ? `<div class="group-body">${
+        items.length === 0
+          ? `<div style="padding:10px 0;font-size:12px;color:#888780;font-style:italic">No ${insightFilter==='all'?'active':insightFilter} insights here.</div>`
+          : items.map(ins => `
+            <div class="insight-row">
+              <div class="dot ${ins.dot}"></div>
+              <div class="insight-body"><strong>${ins.title}</strong><br>${ins.body}<div class="insight-tag">${ins.tag}</div></div>
+              <span class="pill ${ins.pill}">${ins.type}</span>
+            </div>`).join('')
+      }</div>` : ''}
+    </div>`
+  }).join('')
+}
+
+function toggleGroup(key) {
+  openGroups[key] = !openGroups[key]
+  renderInsights()
+}
+
+function filterBills(f, btn) {
+  document.querySelectorAll('#page-bills .tab').forEach(t => t.classList.remove('active'))
+  btn.classList.add('active')
+  renderBills(f)
+}
+
+function renderBills(f) {
+  const visible = BILLS.filter(b => f === 'all' || b.type === f)
+  document.getElementById('bills-list').innerHTML = visible.map((b,i) => `
+    <div class="bill-row">
+      <div style="width:22px;height:22px;border-radius:6px;background:${TYPE_BG[b.type]};display:flex;align-items:center;justify-content:center;font-size:11px;color:${TYPE_COLOR[b.type]};flex-shrink:0;font-weight:600">${TYPE_LABEL[b.type].slice(0,1)}</div>
+      <span style="font-size:11px;color:${TYPE_COLOR[b.type]};min-width:52px">${TYPE_LABEL[b.type]}</span>
+      <span style="flex:1;color:#5f5e5a">${b.period}</span>
+      ${b.usage ? `<span style="color:#888780;font-size:11px">${b.usage}</span>` : ''}
+      <span style="font-weight:500">$${Number(b.amount).toFixed(2)}</span>
+      <span style="font-size:10px;padding:2px 6px;border-radius:6px;background:#EAF3DE;color:#27500A">parsed</span>
+    </div>`).join('')
+}
+
+const isDark = matchMedia('(prefers-color-scheme:dark)').matches
+const gc = 'rgba(0,0,0,0.05)'
+const tc = '#888780'
+
+const OVERLAP = ['Oct 2025','Nov 2025','Dec 2025','Jan 2026','Feb 2026','Mar 2026','Apr 2026','May 2026']
+const OLABELS = ["Oct'25","Nov","Dec","Jan'26","Feb","Mar","Apr","May"]
+const pgeLookup = {
+  'Oct 2025':168,'Nov 2025':130,'Dec 2025':105,'Jan 2026':112,
+  'Feb 2026':145,'Mar 2026':188,'Apr 2026':210,'May 2026':188
+}
+const waterLookup = {'Oct 2025':48,'Nov 2025':48,'Dec 2025':48,'Jan 2026':44,'Feb 2026':57,'Mar 2026':67,'Apr 2026':0,'May 2026':0}
+const trashLookup = {'Oct 2025':53,'Nov 2025':53,'Dec 2025':53,'Jan 2026':53,'Feb 2026':53,'Mar 2026':53,'Apr 2026':53,'May 2026':53}
+const inetLookup = {'Oct 2025':102,'Nov 2025':102,'Dec 2025':102,'Jan 2026':104,'Feb 2026':104,'Mar 2026':104,'Apr 2026':104,'May 2026':104}
+
+new Chart(document.getElementById('stackChart'), {
+  type:'bar',
+  data:{labels:OLABELS,datasets:[
+    {label:'PG&E',data:OVERLAP.map(m=>pgeLookup[m]||0),backgroundColor:'#185FA5',borderWidth:0},
+    {label:'Water',data:OVERLAP.map(m=>waterLookup[m]||0),backgroundColor:'#1D9E75',borderWidth:0},
+    {label:'Trash',data:OVERLAP.map(m=>trashLookup[m]||0),backgroundColor:'#BA7517',borderWidth:0},
+    {label:'Internet',data:OVERLAP.map(m=>inetLookup[m]||0),backgroundColor:'#7F77DD',borderWidth:0},
+  ]},
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{footer:items=>'Total: $'+Math.round(items.reduce((s,i)=>s+i.raw,0))}}},scales:{x:{stacked:true,grid:{display:false},ticks:{color:tc,font:{size:10},autoSkip:false,maxRotation:0}},y:{stacked:true,grid:{color:gc},ticks:{color:tc,font:{size:10},callback:v=>'$'+v}}}}
+})
+
+new Chart(document.getElementById('donutChart'), {
+  type:'doughnut',
+  data:{labels:['PG&E','Internet','Trash','Water'],datasets:[{data:[45,25,16,14],backgroundColor:['#185FA5','#7F77DD','#BA7517','#1D9E75'],borderWidth:0,hoverOffset:4}]},
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},cutout:'65%'}
+})
+
+function buildUtilCharts() {
+  window._chartsBuilt = true
+  new Chart(document.getElementById('waterChart'), {
+    type:'bar',
+    data:{labels:["Aug'25","Sep","Oct","Nov","Dec","Jan'26","Feb","Mar"],datasets:[{data:[10,8,3,3,3,2,5,7],backgroundColor:[10,8,3,3,3,2,5,7].map(v=>v>=8?'#1D9E75':v>=5?'#5DCAA5':'#9FE1CB'),borderWidth:0,borderRadius:3}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.parsed.y+' units ('+(ctx.parsed.y*748).toLocaleString()+' gal)'}}},scales:{x:{grid:{display:false},ticks:{color:tc,font:{size:10},autoSkip:false,maxRotation:0}},y:{grid:{color:gc},ticks:{color:tc,font:{size:10}},title:{display:true,text:'units',color:tc,font:{size:10}}}}}
+  })
+  const pgData=[112,188,265,318,220,165,130,105,142,195,215,270,330,352,300,225,168,130,105,112,145,188,210,188]
+  const pgLabels=["Jun'24","Jul","Aug","Sep","Oct","Nov","Dec","Jan'25","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec","Jan'26","Feb","Mar","Apr","May"]
+  new Chart(document.getElementById('pgChart'), {
+    type:'line',
+    data:{labels:pgLabels,datasets:[{data:pgData,borderColor:'#185FA5',backgroundColor:'rgba(24,95,165,0.07)',fill:true,tension:0.35,pointRadius:2,pointBackgroundColor:'#185FA5',borderWidth:1.5}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>'$'+ctx.parsed.y}}},scales:{x:{grid:{display:false},ticks:{color:tc,font:{size:9},autoSkip:true,maxTicksLimit:12,maxRotation:45}},y:{grid:{color:gc},ticks:{color:tc,font:{size:10},callback:v=>'$'+v}}}}
+  })
+}
+</script>
+</body>
+</html>
